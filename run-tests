@@ -1,0 +1,11 @@
+#!/bin/bash
+# Runs every test, the slow ones side by side.
+cd "$(dirname "$0")/tests" || exit 1
+python3 -m unittest test_helper test_sync test_status & pids=($!)
+for name in $(grep -oE 'def test_\w+' test_service.py | cut -c5-); do
+  python3 -m unittest "test_service.ServiceTest.$name" & pids+=($!)
+done
+node --test . & pids+=($!)
+failed=0
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
+exit $failed

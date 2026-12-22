@@ -1,0 +1,12 @@
+#!/usr/bin/python3 -I
+"""The only program the owner may run as root without a password: it cannot do more than this."""
+
+import os
+import sys
+
+HELPER = "/usr/local/lib/omarchy-print-server/helper.py"
+
+if len(sys.argv) not in (2, 3) or sys.argv[1] not in ("enable", "disable", "resume"):
+    print("usage: switch enable|disable|resume [PRINTER]", file=sys.stderr)
+    sys.exit(2)
+os.execv(HELPER, [HELPER, *sys.argv[1:]])

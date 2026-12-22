@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "xdn27.print-share",
+  "name": "Print Share",
+  "version": "1.0.0",
+  "author": "xdn27",
+  "license": "MIT",
+  "description": "Let phones on your WiFi print through this computer, with no app to install",
+  "kinds": [
+    "bar-widget",
+    "service"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml",
+    "service": "Service.qml"
+  },
+  "barWidget": {
+    "displayName": "Print Share",
+    "description": "Let phones on your WiFi print through this computer, with no app to install",
+    "category": "Tools",
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

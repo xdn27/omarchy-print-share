@@ -1,0 +1,8 @@
+#!/bin/bash
+# Keeps the Omarchy print server on the WiFi it was turned on for.
+helper=/usr/local/lib/omarchy-print-server/helper.py
+[[ -x $helper ]] || exit 0
+case $2 in
+  pre-up | up | dhcp4-change | reapply) exec "$helper" sync "$2" "$1" "$CONNECTION_UUID" ;;
+esac
+exit 0
