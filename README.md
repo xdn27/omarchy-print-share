@@ -30,22 +30,43 @@ omarchy plugin add https://github.com/xdn27/omarchy-print-share.git --enable
 Sharing needs a small part that runs as root. Copy this command **from this page on GitHub**, not from the downloaded files, and run it once in a terminal:
 
 ```bash
-sudo /usr/bin/bash -euo pipefail -s "$HOME/.config/omarchy/plugins/xdn27.print-share/bin" <<'SETUP'
-PATH=/usr/bin
-stage=$(mktemp -d)
-trap 'rm -rf "$stage"' EXIT
-cd "$stage"
-cp -- "$1"/{helper.py,switch,nm-hook} .
-sha256sum -c --strict <<'SUMS'
-53bac8ac7ddab7953158c36a2af217e316d983d4f9da2fa9a8a82220ff8f590d  helper.py
-bd84000a1172389ebf4ea7ac060318617e2f302d460ae0cfcb93de71c18b34df  switch
-d978c040ceae39b87a068bda439ba1077fa0ba60e5b36c220c96cbd59004db23  nm-hook
-SUMS
-/usr/bin/python3 -I helper.py install
+sudo /usr/bin/python3 -I - "$HOME/.config/omarchy/plugins/xdn27.print-share/bin" <<'SETUP'
+import hashlib, os, signal, stat, subprocess, sys, tempfile
+
+SUMS = {
+    "helper.py": "53bac8ac7ddab7953158c36a2af217e316d983d4f9da2fa9a8a82220ff8f590d",
+    "switch": "bd84000a1172389ebf4ea7ac060318617e2f302d460ae0cfcb93de71c18b34df",
+    "nm-hook": "d978c040ceae39b87a068bda439ba1077fa0ba60e5b36c220c96cbd59004db23",
+}
+LIMIT = 64 * 1024
+
+def read(path):
+    with open(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as file:
+        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            raise OSError("not an ordinary file")
+        return file.read(LIMIT + 1)
+
+files = {}
+signal.alarm(10)  # Ends the setup if a read hangs.
+for name, expected in SUMS.items():
+    try:
+        files[name] = read(os.path.join(sys.argv[1], name))
+    except OSError:
+        files[name] = b""
+    if len(files[name]) > LIMIT or hashlib.sha256(files[name]).hexdigest() != expected:
+        sys.exit(f"{name}: FAILED, nothing was installed")
+signal.alarm(0)
+
+with tempfile.TemporaryDirectory(prefix="print-share-setup-", dir="/tmp") as stage:
+    for name, data in files.items():
+        with open(os.path.join(stage, name), "wb") as file:
+            file.write(data)
+    done = subprocess.run(["/usr/bin/python3", "-I", os.path.join(stage, "helper.py"), "install"])
+sys.exit(done.returncode)
 SETUP
 ```
 
-It copies the three root files to a folder only root can change, compares those copies with the checksums above, and installs them only if all match. If one says `FAILED`, nothing is installed: run `omarchy plugin update xdn27.print-share` and try again with the command from this page.
+It reads the three root files into memory, accepting only small ordinary files, and compares them with the checksums above. Only if all match does it write what it read to a folder only root can open, and install from there. It prints nothing when it succeeds. If one says `FAILED`, nothing is installed: run `omarchy plugin update xdn27.print-share` and try again with the command from this page.
 
 The widget never runs files from the plugin folder as root. When an update changes the root part, the widget asks you to run the setup again.
 
@@ -67,7 +88,7 @@ Turn it on only on a WiFi where you trust the people.
 - Port 631 is opened in ufw only on the WiFi interface and only for its subnet. CUPS listens only on that address, besides localhost.
 - Only the shared printer, its jobs and icons are reachable. The CUPS home and admin pages are refused.
 - Anyone on that WiFi can print. CUPS trusts the user name a phone sends, so they could also cancel someone else's print.
-- The root part is installed only by the setup command, from root-owned copies whose checksums were verified. The widget runs only those installed, root-owned programs as root.
+- The root part is installed only by the setup command, from content whose checksums were verified first. The widget runs only those installed, root-owned programs as root.
 - After the setup, a polkit rule lets your account, while logged in at this computer, run one root-owned program without a password. It can only turn sharing on or off and resume the queue. Any program running as you could do the same.
 
 ### What it changes on the system
