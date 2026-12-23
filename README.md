@@ -25,9 +25,33 @@ No other packages, and nothing is downloaded.
 omarchy plugin add https://github.com/xdn27/omarchy-print-share.git --enable
 ```
 
+## Set up
+
+Sharing needs a small part that runs as root. Copy this command **from this page on GitHub**, not from the downloaded files, and run it once in a terminal:
+
+```bash
+sudo /usr/bin/bash -euo pipefail -s "$HOME/.config/omarchy/plugins/xdn27.print-share/bin" <<'SETUP'
+PATH=/usr/bin
+stage=$(mktemp -d)
+trap 'rm -rf "$stage"' EXIT
+cd "$stage"
+cp -- "$1"/{helper.py,switch,nm-hook} .
+sha256sum -c --strict <<'SUMS'
+53bac8ac7ddab7953158c36a2af217e316d983d4f9da2fa9a8a82220ff8f590d  helper.py
+bd84000a1172389ebf4ea7ac060318617e2f302d460ae0cfcb93de71c18b34df  switch
+d978c040ceae39b87a068bda439ba1077fa0ba60e5b36c220c96cbd59004db23  nm-hook
+SUMS
+/usr/bin/python3 -I helper.py install
+SETUP
+```
+
+It copies the three root files to a folder only root can change, compares those copies with the checksums above, and installs them only if all match. If one says `FAILED`, nothing is installed: run `omarchy plugin update xdn27.print-share` and try again with the command from this page.
+
+The widget never runs files from the plugin folder as root. When an update changes the root part, the widget asks you to run the setup again.
+
 ## Use
 
-1. Click the printer icon in the bar and turn it on. Your password is asked for the first time, after an update to the root part, and when you change **Start automatically**.
+1. Click the printer icon in the bar and turn it on. Your password is asked for only when you change **Start automatically**.
 2. On a phone on the same WiFi, open a photo or document, choose Print, and pick the printer.
 
 Good to know:
@@ -43,11 +67,12 @@ Turn it on only on a WiFi where you trust the people.
 - Port 631 is opened in ufw only on the WiFi interface and only for its subnet. CUPS listens only on that address, besides localhost.
 - Only the shared printer, its jobs and icons are reachable. The CUPS home and admin pages are refused.
 - Anyone on that WiFi can print. CUPS trusts the user name a phone sends, so they could also cancel someone else's print.
-- After the first password, a polkit rule lets your account, while logged in at this computer, run one root-owned program without a password. It can only turn sharing on or off and resume the queue. Any program running as you could do the same.
+- The root part is installed only by the setup command, from root-owned copies whose checksums were verified. The widget runs only those installed, root-owned programs as root.
+- After the setup, a polkit rule lets your account, while logged in at this computer, run one root-owned program without a password. It can only turn sharing on or off and resume the queue. Any program running as you could do the same.
 
 ### What it changes on the system
 
-Everything is created only after you enter your password:
+Everything is created only after you run the setup command or turn sharing on:
 
 - one block marked `omarchy-print-server` in `/etc/cups/cupsd.conf`, checked with `cupsd -t` and taken out again when sharing is off
 - one ufw rule for port 631, only while sharing
@@ -63,10 +88,10 @@ omarchy plugin update xdn27.print-share
 
 ## Remove
 
-Run the first command before removing the plugin. It turns sharing off and removes everything listed above.
+Run the first command before removing the plugin. It turns sharing off and removes everything listed above. Skip it if you never ran the setup.
 
 ```bash
-sudo ~/.config/omarchy/plugins/xdn27.print-share/bin/helper.py uninstall
+sudo /usr/local/lib/omarchy-print-server/helper.py uninstall
 omarchy plugin remove xdn27.print-share
 ```
 

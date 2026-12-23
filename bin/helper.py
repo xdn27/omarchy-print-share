@@ -166,7 +166,9 @@ class Helper:
         self.run(self.restart_command)
 
     def install(self):
-        """Put the root-owned copies in place; the helper last, so its presence means all are there."""
+        """Put the root-owned copies in place; the helper last, so its presence means all are there.
+
+        Run it only from a root-owned folder whose files were checked, as the README's setup does."""
         source = Path(__file__).resolve().parent
         if source == self.library.resolve():
             return
@@ -189,7 +191,6 @@ class Helper:
 
     def enable(self, printer=None):
         share = self.here(printer)
-        self.install()
         self.started.touch()
         self.start(share)
 
@@ -218,12 +219,10 @@ class Helper:
     def autostart_on(self, printer=None):
         """Turn sharing on after each boot, on the WiFi in use right now."""
         share = self.here(printer)
-        self.install()
         self.started.touch()
         write_file(self.autostart_file, json.dumps({"uuid": share["uuid"], "printer": share["printer"]}).encode(), 0o644)
 
     def autostart_off(self, _printer=None):
-        self.install()
         self.started.touch()
         self.autostart_file.unlink(missing_ok=True)
 
@@ -250,11 +249,9 @@ class Helper:
 
     def resume(self, printer=None):
         """Start a queue that CUPS stopped after a failed print."""
-        self.install()
         self.run(["cupsenable", choose_printer(self.run, printer)])
 
     def disable(self, _printer=None):
-        self.install()
         self.started.touch()
         self.stop()
 
@@ -330,18 +327,22 @@ class Helper:
             raise CommandError("; ".join(str(error) for error in errors))
 
 
+def owner_name(env):
+    """The user who asked for root, through pkexec or sudo."""
+    uid = env.get("PKEXEC_UID") or env.get("SUDO_UID", "")
+    return pwd.getpwuid(int(uid)).pw_name if uid.isdigit() and int(uid) != 0 else None
+
+
 def main(args):
     counts = {"enable": (1, 2), "disable": (1, 2), "resume": (1, 2),
-              "autostart-on": (1, 2), "autostart-off": (1, 2), "uninstall": (1,), "sync": (4,)}
+              "autostart-on": (1, 2), "autostart-off": (1, 2), "install": (1,), "uninstall": (1,), "sync": (4,)}
     if not args or len(args) not in counts.get(args[0], ()):
-        print("usage: helper.py enable|disable|resume|autostart-on|autostart-off [PRINTER] | uninstall | sync EVENT INTERFACE UUID", file=sys.stderr)
+        print("usage: helper.py enable|disable|resume|autostart-on|autostart-off [PRINTER] | install | uninstall | sync EVENT INTERFACE UUID", file=sys.stderr)
         return 2
     try:
         with open("/run/omarchy-print-server.lock", "w") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
-            uid = os.environ.get("PKEXEC_UID", "")
-            owner = pwd.getpwuid(int(uid)).pw_name if uid.isdigit() else None
-            getattr(Helper(owner=owner), args[0].replace("-", "_"))(*args[1:])
+            getattr(Helper(owner=owner_name(os.environ)), args[0].replace("-", "_"))(*args[1:])
     except HelperError as error:
         print(error, file=sys.stderr)
         return 1

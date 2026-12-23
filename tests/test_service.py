@@ -35,6 +35,8 @@ ShellRoot {
   Timer {
     interval: 1000; repeat: true; running: true
     onTriggered: {
+      // However long it takes, act only after the first reading.
+      if (root.step === 2 && root.service.status.queue === "") return
       root.step++
       if (root.step === 1) {
         var component = Qt.createComponent("%s")
@@ -42,7 +44,7 @@ ShellRoot {
         root.service = component.createObject(root)
       }
       // A reading that starts just before the toggle, and so ends out of date.
-      if (root.step === 3) { root.service.refresh(); root.service.setEnabled(false) }
+      if (root.step === 3) { root.service.refresh(); root.service.setEnabled(%s) }
       if (root.step === 5) { root.service.cardOpened() }
       if (root.step === 7) {
         console.log("RESULT " + JSON.stringify({ enabled: root.service.status.enabled, error: root.service.error }))
@@ -57,7 +59,7 @@ ON = {"enabled": True, "printer": "P 1", "queue": "P_1", "condition": "ready", "
 
 @unittest.skipUnless(shutil.which("quickshell") and SHELL.is_dir(), "needs the Omarchy shell")
 class ServiceTest(unittest.TestCase):
-    def toggle(self, code, stderr="", after=None, installed=False):
+    def toggle(self, code, stderr="", after=None, installed=True, on=False):
         with tempfile.TemporaryDirectory() as directory:
             fake = Path(directory)
             plugin, config, commands = fake / "plugin", fake / "config", fake / "commands"
@@ -74,7 +76,7 @@ class ServiceTest(unittest.TestCase):
             for item in SHELL.iterdir():
                 if item.name != "shell.qml":
                     (config / item.name).symlink_to(item)
-            (config / "shell.qml").write_text(QML % (plugin / "Service.qml").as_uri())
+            (config / "shell.qml").write_text(QML % ((plugin / "Service.qml").as_uri(), json.dumps(on)))
             (fake / "status.json").write_text(json.dumps({**ON, "installed": installed}))
             (fake / "stderr").write_text(stderr)
             (fake / "code").write_text(str(code))
@@ -87,9 +89,12 @@ class ServiceTest(unittest.TestCase):
                                   capture_output=True, text=True, timeout=30)
             output = done.stdout + done.stderr
             self.assertIn("RESULT {", output, output)
-            program = ("/usr/local/lib/omarchy-print-server/switch" if installed
-                       else f"/usr/bin/python3 -I {plugin}/bin/helper.py")
-            self.assertEqual((fake / "asked").read_text(), f"{program} disable P_1\n")
+            asked = fake / "asked"
+            if on and not installed:
+                self.assertFalse(asked.exists())
+            else:
+                action = "enable" if on else "disable"
+                self.assertEqual(asked.read_text(), f"/usr/local/lib/omarchy-print-server/switch {action} P_1\n")
             result = json.loads(output.split("RESULT ", 1)[1].splitlines()[0])
             notified = fake / "notified"
             return result, notified.read_text() if notified.exists() else ""
@@ -97,8 +102,14 @@ class ServiceTest(unittest.TestCase):
     def test_turning_off_is_not_announced(self):
         self.assertEqual(self.toggle(0, after={**ON, "enabled": False}), ({"enabled": False, "error": ""}, ""))
 
-    def test_uses_the_root_owned_copy_when_it_is_current(self):
-        self.toggle(0, after={**ON, "enabled": False}, installed=True)
+    def test_without_setup_nothing_runs_as_root(self):
+        self.toggle(0, installed=False, on=True)
+
+    def test_turning_on_uses_the_root_owned_switch(self):
+        self.toggle(0, on=True)
+
+    def test_an_outdated_root_part_can_still_be_turned_off(self):
+        self.toggle(0, after={**ON, "enabled": False}, installed=False)
 
     def test_cancelled_password_changes_nothing(self):
         self.assertEqual(self.toggle(126), ({"enabled": True, "error": ""}, ""))

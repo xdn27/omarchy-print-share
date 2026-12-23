@@ -25,7 +25,7 @@ test("only the owner's switch needs no password", () => {
 })
 
 test("the switch refuses everything but the everyday actions", () => {
-  for (const args of [[], ["autostart-on"], ["autostart-off"], ["uninstall"], ["sync", "up", "wlan0", "x"],
+  for (const args of [[], ["autostart-on"], ["autostart-off"], ["install"], ["uninstall"], ["sync", "up", "wlan0", "x"],
     ["enable", "P", "extra"], ["enable P"]])
     assert.equal(spawnSync(path.join(__dirname, "../bin/switch"), args).status, 2, args.join(" "))
 })

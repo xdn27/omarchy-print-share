@@ -148,12 +148,13 @@ class SyncTest(unittest.TestCase):
         self.assertEqual(self.system.changes, [])
 
     def test_uninstall_removes_everything(self):
+        self.helper.owner = "alice"
+        self.helper.install()
         hook = self.root / "etc/NetworkManager/dispatcher.d/90-omarchy-print-server"
         link = hook.parent / "pre-up.d" / hook.name
         self.assertEqual(hook.read_text(), (BIN / "nm-hook").read_text())
         self.assertEqual(hook.stat().st_mode & 0o777, 0o755)
         self.assertEqual(link.resolve(), hook.resolve())
-        self.helper.owner = "alice"
         self.helper.enable()
         rule = self.root / "etc/polkit-1/rules.d/49-omarchy-print-server.rules"
         self.assertTrue(rule.exists())

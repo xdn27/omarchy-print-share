@@ -24,6 +24,8 @@
   "error.no-wifi": "Connect to WiFi first",
   "error.no-printer": "Set a default printer first",
   "error.failed": "Could not change Print Share",
+  "error.setup": "Needs one setup step in a terminal, also after some updates",
+  "setup": "Show setup steps",
   "notify.new-job": "New print",
   "notify.new-job.body": "“%1”",
   "notify.problem": "Printer needs attention",

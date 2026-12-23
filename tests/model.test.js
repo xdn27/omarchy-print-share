@@ -70,6 +70,6 @@ test("languages have the same strings, and every string used exists", () => {
   const source = read("BarWidget.qml") + read("Service.qml")
   for (const [, key] of source.matchAll(/strings\.tn?\("([^"]+)"[,)]/g)) assert.ok(key in en, key)
   for (const c of ["ready", "printing", "disconnected", "problem", "paused", "no-printer", "unavailable"]) assert.ok("condition." + c in en)
-  for (const e of ["no-wifi", "no-printer", "failed"]) assert.ok("error." + e in en)
+  for (const e of ["no-wifi", "no-printer", "failed", "setup"]) assert.ok("error." + e in en)
   for (const n of ["new-job", "problem", "paused", "disconnected", "stopped"]) assert.ok("notify." + n in en && "notify." + n + ".body" in en)
 })

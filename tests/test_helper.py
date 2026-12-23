@@ -1,4 +1,6 @@
 import json
+import os
+import pwd
 import tempfile
 import unittest
 
@@ -72,7 +74,6 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(self.state(), {"enabled": True, **SHARE})
         self.assertIn(BLOCK, self.conf.read_text())
         self.assertEqual(self.conf.stat().st_mode & 0o777, 0o640)
-        self.assertTrue((self.root / "usr/local/lib/omarchy-print-server/helper.py").exists())
         self.assertEqual([p.name for p in self.conf.parent.iterdir()], ["cupsd.conf"])
 
     def test_enable_rolls_back(self):
@@ -131,25 +132,42 @@ class HelperTest(unittest.TestCase):
                 self.helper.enable(name)
         self.assertEqual(self.system.changes, [])
 
-    def test_owner_commands_refresh_the_installed_copy(self):
+    def installed_files(self):
+        library = self.root / "usr/local/lib/omarchy-print-server"
+        return {"helper.py": library / "helper.py", "switch": library / "switch",
+                "nm-hook": self.root / "etc/NetworkManager/dispatcher.d/90-omarchy-print-server"}
+
+    def test_install_puts_every_root_file_in_place(self):
         self.helper.owner = "alice"
-        installed = self.root / "usr/local/lib/omarchy-print-server/helper.py"
         rule = self.root / "etc/polkit-1/rules.d/49-omarchy-print-server.rules"
-        self.helper.enable()
-        for command in (self.helper.enable, self.helper.disable, self.helper.resume,
-                        self.helper.autostart_on, self.helper.autostart_off):
+        for _ in range(2):
+            self.helper.install()
+            for name, path in self.installed_files().items():
+                self.assertEqual(path.read_bytes(), (BIN / name).read_bytes())
+                self.assertEqual(path.stat().st_mode & 0o777, 0o755)
+                path.write_text("old")
+            self.assertEqual(rule.read_text(), helper.polkit_rule("alice"))
+            rule.write_text("old")
+        self.assertEqual(self.system.changes, [])
+
+    def test_only_install_copies_programs(self):
+        for command in (self.helper.enable, self.helper.resume, self.helper.autostart_on,
+                        self.helper.autostart_off, self.helper.disable):
             with self.subTest(command=command.__name__):
-                installed.write_text("old")
-                rule.write_text("old")
                 command()
-                self.assertEqual(installed.read_bytes(), (BIN / "helper.py").read_bytes())
-                self.assertEqual((installed.parent / "switch").read_bytes(), (BIN / "switch").read_bytes())
-                self.assertEqual(rule.read_text(), helper.polkit_rule("alice"))
-                self.assertEqual(installed.stat().st_mode & 0o777, 0o755)
+                self.assertEqual([p for p in self.installed_files().values() if p.exists()], [])
 
     def test_no_password_rule_without_an_owner(self):
-        self.helper.enable()
+        self.helper.install()
         self.assertFalse((self.root / "etc/polkit-1/rules.d/49-omarchy-print-server.rules").exists())
+
+    def test_owner_is_who_asked_for_root(self):
+        me = pwd.getpwuid(os.getuid()).pw_name
+        uid = str(os.getuid())
+        self.assertEqual(helper.owner_name({"PKEXEC_UID": uid}), me)
+        self.assertEqual(helper.owner_name({"SUDO_UID": uid}), me)
+        for env in ({}, {"SUDO_UID": "0"}, {"SUDO_UID": "x"}):
+            self.assertIsNone(helper.owner_name(env))
 
     def test_rejects_bad_printer_name(self):
         self.system.default = "x>\nListen"

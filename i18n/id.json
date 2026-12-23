@@ -23,6 +23,8 @@
   "error.no-wifi": "Sambungkan ke WiFi dulu",
   "error.no-printer": "Atur printer default dulu",
   "error.failed": "Print Share gagal diubah",
+  "error.setup": "Perlu satu langkah penyiapan di terminal, juga setelah sebagian pembaruan",
+  "setup": "Lihat langkah penyiapan",
   "notify.new-job": "Print masuk",
   "notify.new-job.body": "“%1”",
   "notify.problem": "Printer perlu diperiksa",

@@ -30,12 +30,14 @@ Scope {
 
   function runHelper(action) {
     if (toggle.running) return
+    // Until the owner has run the setup, only turning things off is offered.
+    if (!root.status.installed && action !== "disable" && action !== "autostart-off") return
     root.error = ""
+    // Only root-owned programs run as root, never the plugin's own files: any
+    // program running as the owner could have changed those.
     var library = "/usr/local/lib/omarchy-print-server/"
-    // The root-owned switch asks for no password. The plugin's own copy does,
-    // and brings the root-owned ones up to date.
-    var program = !root.status.installed ? ["/usr/bin/python3", "-I", root.pluginDir + "bin/helper.py"]
-      : [library + (action.indexOf("autostart") === 0 ? "helper.py" : "switch")]
+    // The switch asks for no password.
+    var program = library + (action.indexOf("autostart") === 0 ? "helper.py" : "switch")
     toggle.command = ["pkexec"].concat(program, [action], root.status.queue === "" ? [] : [root.status.queue])
     toggle.running = true
   }

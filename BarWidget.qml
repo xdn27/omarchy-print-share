@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -17,7 +18,8 @@ BarWidget {
   property var status: service ? service.status : Model.parse("")
   property bool popupOpen: false
   readonly property bool busy: service ? service.busy : false
-  readonly property string error: service ? service.error : ""
+  readonly property bool needsSetup: service !== null && !status.installed
+  readonly property string error: service && service.error !== "" ? service.error : (needsSetup ? "setup" : "")
   readonly property bool alert: status.enabled && Model.ALERTS.indexOf(status.condition) !== -1
   readonly property color textColor: Commons.Color.popups.text
 
@@ -105,6 +107,17 @@ BarWidget {
         color: root.error === "" ? root.textColor : Commons.Color.urgent
         text: root.error !== "" ? strings.t("error." + root.error)
           : strings.t(root.busy ? "hint.busy" : (root.status.enabled ? "hint.on" : "hint.off"))
+      }
+
+      Button {
+        visible: root.needsSetup
+        bordered: true
+        text: strings.t("setup")
+        foreground: root.textColor
+        onClicked: {
+          Quickshell.execDetached(["xdg-open", "https://github.com/xdn27/omarchy-print-share#set-up"])
+          root.close()
+        }
       }
 
       Button {

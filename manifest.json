@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "xdn27.print-share",
   "name": "Print Share",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "xdn27",
   "license": "MIT",
   "description": "Let phones on your WiFi print through this computer, with no app to install",
